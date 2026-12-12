@@ -188,8 +188,12 @@ func extractVersion(out []byte, pattern string) string {
 			break
 		}
 	}
-	if len(v) > 64 {
-		v = v[:64]
+	if len(v) > maxVersionLen {
+		v = v[:maxVersionLen]
 	}
 	return strings.TrimSpace(v)
 }
+
+// maxVersionLen caps a reported version string. Anything longer is not a
+// version and is cut before it reaches a cache file or a report.
+const maxVersionLen = 64
