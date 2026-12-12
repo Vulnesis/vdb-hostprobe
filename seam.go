@@ -50,7 +50,9 @@ func System() Seam {
 // runProgram runs with a minimal environment: enough to find the program's
 // own files and print in a stable locale, never the caller's tokens.
 func runProgram(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
+	// name and args come from the static probe catalogue (catalogue.go), are
+	// passed as argv with no shell, and run with a scrubbed environment.
+	cmd := exec.CommandContext(ctx, name, args...) // nosec GOSEC-G204 -- argv from the fixed probe catalogue, no shell
 	cmd.Env = scrubbedEnv()
 	cmd.Stdin = nil
 	var out limitedBuffer
@@ -87,7 +89,9 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 		if len(p) > room {
 			p = p[:room]
 		}
-		b.Buffer.Write(p)
+		if _, err := b.Buffer.Write(p); err != nil {
+			return 0, err
+		}
 	}
 	return n, nil
 }

@@ -36,8 +36,13 @@ func (c fileCache) Get(key string) (string, bool) {
 	if c == "" || !validKey(key) {
 		return "", false
 	}
-	b, err := os.ReadFile(filepath.Join(string(c), key))
-	if err != nil || len(b) == 0 || len(b) > 64 {
+	root, err := os.OpenRoot(string(c))
+	if err != nil {
+		return "", false
+	}
+	defer root.Close()
+	b, err := root.ReadFile(key)
+	if err != nil || len(b) == 0 || len(b) > maxVersionLen {
 		return "", false
 	}
 	return string(b), true
@@ -57,7 +62,9 @@ func (c fileCache) Put(key, version string) {
 	_, werr := tmp.WriteString(version)
 	cerr := tmp.Close()
 	if werr != nil || cerr != nil || os.Rename(tmp.Name(), filepath.Join(string(c), key)) != nil {
-		_ = os.Remove(tmp.Name())
+		// Best-effort cleanup: Put has no error channel by design (a cache miss
+		// only costs a re-probe), and a stray .tmp-* file is never read back.
+		_ = os.Remove(tmp.Name()) // nosec GOSEC-G104 -- best-effort temp file cleanup in a disposable cache
 	}
 }
 
